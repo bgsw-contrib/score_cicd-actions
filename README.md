@@ -17,22 +17,44 @@ Most actions have a self-test workflow in the `.github/workflows` directory (`te
 
 ## Release overview
 
-Run `uv run --locked monorepo-releases` from this checkout to see which actions
-have changed since their latest `<action-name>/vMAJOR.MINOR.PATCH` tag. Refresh
-local tags first if needed. Actions without a component tag appear as unreleased;
-repository-wide tags such as `v0.0.2` are not component release baselines.
+Actions are released independently with `<action-name>/vMAJOR.MINOR.PATCH` tags.
+The [Monorepo Release](https://github.com/eclipse-score/tools/tree/main/monorepo_release)
+tool from `eclipse-score/tools` shows which actions have changed since their
+latest tag:
 
-The [Monorepo releases workflow](.github/workflows/monorepo-releases.yml) runs on
-pull requests against `main`, pushes to `main` and manual starts. Its job summary
-shows release status and relevant commits for each action. It does not create
-tags or releases. Maintenance commits (`chore`, `test` and `ci`, unless marked as
-breaking) do not require a release; add `--no-filter` to display them too.
+```sh
+uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo_release' \
+  monorepo-release status
+```
+
+The command fetches tags from the remote of the current branch. Run it from a
+branch that tracks `eclipse-score/cicd-actions`, or fetch its tags first.
+
+The [Monorepo releases workflow](.github/workflows/monorepo-releases.yml) runs
+`status` on pull requests against `main`, pushes to `main` and manual starts. Its
+job summary shows release status and relevant commits for each action.
+
+To release an action, start the workflow manually and enter the action name in
+the `draft` field. The workflow then creates a GitHub release draft for `main`
+with the next version and the release notes, and links it in the job summary. If
+a draft already exists, it links that draft and leaves it unchanged. Review the
+draft in GitHub and publish it to create the tag. See the tool's documentation
+for the version rules. Locally, the same works with:
+
+```sh
+uvx --from 'git+https://github.com/eclipse-score/tools.git#subdirectory=monorepo_release' \
+  monorepo-release draft <action-name> --repo eclipse-score/cicd-actions [--dry-run]
+```
+
+The local command also counts tags that exist only in your checkout or fork, so
+it can pick a different baseline. Prefer the workflow for real releases.
+
+The workflow and the commands above all use the tool's `main` branch.
 
 The action-name rules in [the labeler configuration](.github/labeler.yml) define
 the action directories for both the release overview and automatic PR labels. The
 labeler reads configuration from the base branch, so new rules take effect after
-merging. The tool itself is pinned to a `cicd-workflows` release tag in `pyproject.toml`
-and resolved through `uv.lock`. Dependabot checks the uv dependencies daily.
+merging.
 
 ## Dependency updates
 
