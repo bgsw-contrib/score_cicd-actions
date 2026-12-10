@@ -24056,11 +24056,11 @@ var require_reflection_json_reader = __commonJS({
       read(input, message, options) {
         this.prepare();
         const oneofsHandled = [];
-        for (const [jsonKey, jsonValue] of Object.entries(input)) {
-          const field = this.fMap[jsonKey];
+        for (const [jsonKey2, jsonValue] of Object.entries(input)) {
+          const field = this.fMap[jsonKey2];
           if (!field) {
             if (!options.ignoreUnknownFields)
-              throw new Error(`Found unknown field while reading ${this.info.typeName} from JSON format. JSON key: ${jsonKey}`);
+              throw new Error(`Found unknown field while reading ${this.info.typeName} from JSON format. JSON key: ${jsonKey2}`);
             continue;
           }
           const localName = field.localName;
@@ -69723,9 +69723,9 @@ var unescape2 = (s, { windowsPathsNoEscape = false, magicalBraces = true } = {})
     return "!" + unescape2(s.slice(4), { windowsPathsNoEscape, magicalBraces });
   }
   if (magicalBraces) {
-    return windowsPathsNoEscape ? s.replace(/\[([^/\\])\]/g, "$1") : s.replace(/((?!\\).|^)\[([^/\\])\]/g, "$1$2").replace(/\\([^/])/g, "$1");
+    return windowsPathsNoEscape ? s.replace(/\[([^/\\])\]/g, "$1") : s.replace(/\\.|\[([^/\\])\]/g, (match4, value) => value ?? match4).replace(/\\([^/])/g, "$1");
   }
-  return windowsPathsNoEscape ? s.replace(/\[([^/\\{}])\]/g, "$1") : s.replace(/((?!\\).|^)\[([^/\\{}])\]/g, "$1$2").replace(/\\([^/{}])/g, "$1");
+  return windowsPathsNoEscape ? s.replace(/\[([^/\\{}])\]/g, "$1") : s.replace(/\\.|\[([^/\\{}])\]/g, (match4, value) => value ?? match4).replace(/\\([^/{}])/g, "$1");
 };
 
 // node_modules/minimatch/dist/esm/index.js
@@ -69773,6 +69773,7 @@ var booleanWeights = new Map(Object.keys({
   preserveMultipleSlashes: 0,
   windowsNoMagicRoot: 0
 }).map((k, i) => [k, 24 * 3 ** i]));
+var jsonKey = (o) => JSON.stringify(copyOptions(o));
 var optionsKey = (o) => {
   let n = 0;
   let wpe = false;
@@ -69799,7 +69800,7 @@ var optionsKey = (o) => {
         else if (p === "linux")
           n += 9;
         else
-          return JSON.stringify(o);
+          return jsonKey(o);
         break;
       }
       case "optimizationLevel":
@@ -69809,17 +69810,17 @@ var optionsKey = (o) => {
         break;
       case "braceExpandMax":
         if (v !== void 0 && v !== DEFAULT_BRACE_EXPAND_MAX) {
-          return JSON.stringify(o);
+          return jsonKey(o);
         }
         break;
       case "maxGlobstarRecursion":
         if (v !== void 0 && v !== DEFAULT_GLOB_STAR_RECURSION_MAX) {
-          return JSON.stringify(o);
+          return jsonKey(o);
         }
         break;
       case "normalize":
         if (v !== void 0)
-          return JSON.stringify(o);
+          return jsonKey(o);
         break;
       default:
         n += (booleanWeights.get(k) ?? 0) * tri(v);
@@ -70874,7 +70875,7 @@ var Minimatch2 = class {
       }
       return partial || sawSome;
     }
-    return !!this.#matchGlobStarBodySections(file, segments, file.length - fileTailMatch, fileIndex, 0, partial, 0, !!fileTailMatch, /* @__PURE__ */ new Set());
+    return !!this.#matchGlobStarBodySections(file, segments, file.length - fileTailMatch, fileIndex, 0, partial, 0, !!fileTailMatch, new Array(segments.length).fill(-1));
   }
   // Split the pattern into head, tail, and middle of ** delimited
   // parts. The tail has to be at the end, and the others just have to
@@ -70936,10 +70937,9 @@ var Minimatch2 = class {
     const [body2, need] = bs;
     const after = partial ? fileLength : fileLength - need;
     while (fileIndex <= after) {
-      const key = bodyIndex * (file.length + 1) + fileIndex;
-      if (tried.has(key))
+      if (fileIndex <= tried[bodyIndex])
         return false;
-      tried.add(key);
+      tried[bodyIndex] = fileIndex;
       const m = this.#matchOne(file, body2, partial, fileIndex, 0, fileIndex + body2.length);
       if (m && globStarDepth < this.maxGlobstarRecursion) {
         const sub = this.#matchGlobStarBodySections(file, bodySegments, fileLength, fileIndex + body2.length, bodyIndex + 1, partial, globStarDepth + 1, sawTail, tried);
