@@ -9561,7 +9561,7 @@ var require_readable = __commonJS({
         return this[kBody];
       }
       async dump(opts) {
-        let limit = Number.isFinite(opts?.limit) ? opts.limit : 128 * 1024;
+        let limit2 = Number.isFinite(opts?.limit) ? opts.limit : 128 * 1024;
         const signal = opts?.signal;
         if (signal != null && (typeof signal !== "object" || !("aborted" in signal))) {
           throw new InvalidArgumentError("signal must be an AbortSignal");
@@ -9571,7 +9571,7 @@ var require_readable = __commonJS({
           return null;
         }
         return await new Promise((resolve3, reject) => {
-          if (this[kContentLength] > limit) {
+          if (this[kContentLength] > limit2) {
             this.destroy(new AbortError3());
           }
           const onAbort = () => {
@@ -9586,8 +9586,8 @@ var require_readable = __commonJS({
               resolve3(null);
             }
           }).on("error", noop).on("data", function(chunk) {
-            limit -= chunk.length;
-            if (limit <= 0) {
+            limit2 -= chunk.length;
+            if (limit2 <= 0) {
               this.destroy();
             }
           }).resume();
@@ -69731,6 +69731,7 @@ var unescape2 = (s, { windowsPathsNoEscape = false, magicalBraces = true } = {})
 // node_modules/minimatch/dist/esm/index.js
 var DEFAULT_BRACE_EXPAND_MAX = 1e5;
 var DEFAULT_GLOB_STAR_RECURSION_MAX = 200;
+var limit = (v) => Number.isFinite(v) ? v : void 0;
 var AWE_KEY = "allowWindowsEscape";
 var minimatch2 = (p, pattern, options) => {
   assertValidPattern2(pattern);
@@ -69773,7 +69774,7 @@ var booleanWeights = new Map(Object.keys({
   preserveMultipleSlashes: 0,
   windowsNoMagicRoot: 0
 }).map((k, i) => [k, 24 * 3 ** i]));
-var jsonKey = (o) => JSON.stringify(copyOptions(o));
+var jsonKey = (o) => JSON.stringify(copyOptions(o), (_, v) => typeof v === "string" ? "s" + v : typeof v === "number" && !Number.isFinite(v) ? "n" + v : v);
 var optionsKey = (o) => {
   let n = 0;
   let wpe = false;
@@ -69808,13 +69809,14 @@ var optionsKey = (o) => {
           break;
         n += v >= 2 ? 1 : v >= 1 ? 0 : 2;
         break;
+      // the same test as Minimatch: only a finite number is a limit
       case "braceExpandMax":
-        if (v !== void 0 && v !== DEFAULT_BRACE_EXPAND_MAX) {
+        if ((limit(v) ?? DEFAULT_BRACE_EXPAND_MAX) !== DEFAULT_BRACE_EXPAND_MAX) {
           return jsonKey(o);
         }
         break;
       case "maxGlobstarRecursion":
-        if (v !== void 0 && v !== DEFAULT_GLOB_STAR_RECURSION_MAX) {
+        if ((limit(v) ?? DEFAULT_GLOB_STAR_RECURSION_MAX) !== DEFAULT_GLOB_STAR_RECURSION_MAX) {
           return jsonKey(o);
         }
         break;
@@ -69909,7 +69911,7 @@ var braceExpand2 = (pattern, options = {}) => {
   if (options.windowsPathsNoEscape || options[AWE_KEY] === false) {
     p = p.replace(/\[([{}])\]/g, "[\\$1]");
   }
-  return expand(p, { max: options.braceExpandMax });
+  return expand(p, { max: limit(options.braceExpandMax) });
 };
 minimatch2.braceExpand = braceExpand2;
 var RANGE_MIN = 100;
@@ -70122,7 +70124,7 @@ var Minimatch2 = class {
     assertValidPattern2(pattern);
     options = options || {};
     this.options = options;
-    this.maxGlobstarRecursion = options.maxGlobstarRecursion ?? DEFAULT_GLOB_STAR_RECURSION_MAX;
+    this.maxGlobstarRecursion = limit(options.maxGlobstarRecursion) ?? DEFAULT_GLOB_STAR_RECURSION_MAX;
     this.pattern = pattern;
     this.platform = options.platform || defaultPlatform2;
     this.isWindows = this.platform === "win32";
@@ -70658,7 +70660,7 @@ var Minimatch2 = class {
   // **/*/<rest> -> */**/<rest> <== not valid because ** doesn't follow
   // this WOULD be allowed if ** did follow symlinks, or * didn't
   firstPhasePreProcess(globParts) {
-    const { braceExpandMax = DEFAULT_BRACE_EXPAND_MAX } = this.options;
+    const braceExpandMax = limit(this.options.braceExpandMax) ?? DEFAULT_BRACE_EXPAND_MAX;
     let splitCells = 0;
     const maxSplitCells = 1e6;
     let didSomething = false;
