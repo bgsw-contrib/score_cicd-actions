@@ -57,6 +57,8 @@ function exportVar(name, value) {
     throw new Error(`Attempted to export undeclared variable '${name}'. Add it to EXPORTED_ENV_VARS in common.js first.`);
   }
   core.exportVariable(name, value);
+  // The post-action clears only variables exported by this invocation.
+  core.saveState(`exported_${name}`, 'true');
   if (value === '') {
     core.info(`Set env var ${name} to an empty value`);
   } else {

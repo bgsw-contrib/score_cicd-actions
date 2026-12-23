@@ -14,7 +14,6 @@
 import * as core from '@actions/core';
 import * as exec from '@actions/exec';
 import * as fs from 'fs';
-import * as os from 'os';
 import { NETRC_PATH, NETRC_ENTRY_REGEX, EXPORTED_ENV_VARS } from './common.js';
 
 async function cleanupNetrc() {
@@ -46,9 +45,8 @@ async function cleanupNetrc() {
 async function cleanupQnxLicense() {
   core.startGroup('Cleanup QNX license');
   try {
-    const licenseDir = core.getInput('qnx-license-dir', { required: true }).trim();
-    // Replace leading ~ with $HOME to match how the main action resolves the path
-    const licenseDirAbsPath = licenseDir.replace(/^~/, os.homedir());
+    const licenseDirAbsPath = core.getState('licenseDir');
+    if (!licenseDirAbsPath) return;
 
     core.info(`Removing QNX license directory: ${licenseDirAbsPath}`);
 
@@ -83,6 +81,8 @@ async function cleanupEnvVars() {
   try {
     const vars = EXPORTED_ENV_VARS;
     for (const name of vars) {
+      if (core.getState(`exported_${name}`) !== 'true') continue;
+
       // Remove from the current process so this post-action no longer sees them
       delete process.env[name];
       // Write an empty value to GITHUB_ENV so subsequent post-actions of other
@@ -99,7 +99,10 @@ async function cleanupEnvVars() {
 async function run() {
   await cleanupEnvVars();
   await cleanupQnxLicense();
-  await cleanupNetrc();
+  // License-only callers may have configured their own .netrc entries.
+  if (core.getState('netrcConfigured') === 'true') {
+    await cleanupNetrc();
+  }
 }
 
 run();

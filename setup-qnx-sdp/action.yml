@@ -28,15 +28,18 @@ inputs:
     required: false
 
   qnx-user:
-    description: Username of the QNX user account for accessing qnx.com. Value will be masked in all workflow logs!
-    required: true
-  qnx-password:
-    description: Password of the QNX user account for accessing qnx.com. Value will be masked in all workflow logs!
-    required: true
-  qnx-credential-helper:
-    description: Workspace root relative or absolute path to the QNX credential helper script that allows Bazel to access qnx.com with the provided credentials (qnx-user and qnx-password). If path is given but file does not exist an error will be raised. If an empty string is given no check will be performed. If file exists it is set to be executable. Finally a GITHUB_ENV var QNX_CREDENTIAL_HELPER is set with the absolute path to the credential helper script. The default value requires '.github/tools/qnx_credential_helper.py' to exist in the repository; pass an empty string to opt out.
+    description: (DEPRECATED) Optional username for accessing qnx.com. Provide together with qnx-password. Value will be masked in all workflow logs!
     required: false
-    default: .github/tools/qnx_credential_helper.py
+    deprecationMessage: qnx-user is deprecated. Use a prepackaged SDP from eclipse-score/qnx_sdp_pkg with a GitHub token instead.
+  qnx-password:
+    description: (DEPRECATED) Optional password for accessing qnx.com. Provide together with qnx-user. Value will be masked in all workflow logs!
+    required: false
+    deprecationMessage: qnx-password is deprecated. Use a prepackaged SDP from eclipse-score/qnx_sdp_pkg with a GitHub token instead.
+  qnx-credential-helper:
+    description: (DEPRECATED) Workspace root relative or absolute path to the QNX credential helper script that allows Bazel to access qnx.com with the provided credentials (qnx-user and qnx-password). If path is given but file does not exist an error will be raised. If an empty string is given no check will be performed. If file exists it is set to be executable. Finally a GITHUB_ENV var QNX_CREDENTIAL_HELPER is set with the absolute path to the credential helper script. By default no helper is configured.
+    required: false
+    deprecationMessage: qnx-credential-helper is deprecated. Use a prepackaged SDP from eclipse-score/qnx_sdp_pkg with a GitHub token instead.
+    default: ''
 
 runs:
   using: node24

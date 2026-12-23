@@ -31552,9 +31552,9 @@ function group(name, fn) {
 function saveState(name, value) {
     const filePath = process.env['GITHUB_STATE'] || '';
     if (filePath) {
-        return core_issueFileCommand('STATE', core_prepareKeyValueMessage(name, value));
+        return issueFileCommand('STATE', prepareKeyValueMessage(name, value));
     }
-    core_issueCommand('save-state', { name }, core_toCommandValue(value));
+    issueCommand('save-state', { name }, toCommandValue(value));
 }
 /**
  * Gets the value of an state set by this action's main execution.
@@ -31647,6 +31647,8 @@ function exportVar(name, value) {
     throw new Error(`Attempted to export undeclared variable '${name}'. Add it to EXPORTED_ENV_VARS in common.js first.`);
   }
   exportVariable(name, value);
+  // The post-action clears only variables exported by this invocation.
+  saveState(`exported_${name}`, 'true');
   if (value === '') {
     info(`Set env var ${name} to an empty value`);
   } else {
@@ -31742,6 +31744,9 @@ async function prepareLicenseFile(qnxLicense, licenseDir) {
         throw e;
       }
     }
+
+    // Record the directory only after validation and creation for post-action cleanup.
+    saveState('licenseDir', licenseDirAbsPath);
 
     // Determine whether sudo is required for writing the license file
     if (__WEBPACK_EXTERNAL_MODULE_fs_existsSync__(licenseFile)) {
@@ -31844,6 +31849,7 @@ async function configureNetrc(username, password) {
     // Append a machine entry; create the file if it does not exist
     const entry = buildNetrcEntry(username, password);
     __WEBPACK_EXTERNAL_MODULE_fs_appendFileSync__(NETRC_PATH, entry);
+    saveState('netrcConfigured', 'true');
     // Restrict .netrc permissions – readable and writable only by the owner
     __WEBPACK_EXTERNAL_MODULE_fs_chmodSync__(NETRC_PATH, 0o600);
     info('Configured qnx.com credentials in .netrc');
@@ -31857,8 +31863,8 @@ async function run() {
   try {
     // Read all inputs first so we can mask the sensitive ones immediately
     const qnxLicense = getInput('qnx-license', { required: true });
-    const qnxUser = getInput('qnx-user', { required: true });
-    const qnxPassword = getInput('qnx-password', { required: true });
+    const qnxUser = getInput('qnx-user');
+    const qnxPassword = getInput('qnx-password');
     const credHelper = getInput('qnx-credential-helper');
     const licenseDir = getInput('qnx-license-dir', { required: true });
     const licenseServer = getInput('qnx-license-server');
@@ -31867,9 +31873,14 @@ async function run() {
     startGroup('Configure secrets to be masked in logs');
     info('Masking secrets in logs: QNX_LICENSE, QNX_USER, QNX_PASSWORD');
     core_setSecret(qnxLicense);
-    core_setSecret(qnxUser);
-    core_setSecret(qnxPassword);
+    if (qnxUser) core_setSecret(qnxUser);
+    if (qnxPassword) core_setSecret(qnxPassword);
     endGroup();
+
+    // A portal login needs both fields. Validate before changing runner files.
+    if (Boolean(qnxUser) !== Boolean(qnxPassword)) {
+      throw new Error('qnx-user and qnx-password must be provided together.');
+    }
 
     if (credHelper.trim() !== '') {
       await prepareCredentialHelper(credHelper);
@@ -31881,7 +31892,9 @@ async function run() {
       await configureLicenseServer(licenseServer);
     }
 
-    await configureNetrc(qnxUser, qnxPassword);
+    if (qnxUser && qnxPassword) {
+      await configureNetrc(qnxUser, qnxPassword);
+    }
   } catch (error) {
     setFailed(error);
   }

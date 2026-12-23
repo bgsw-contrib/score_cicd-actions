@@ -131,9 +131,6 @@ jobs:
         with:
           qnx-license: ${{ env.FAKE_LICENSE_B64 }}
           qnx-license-dir: ~/qnx_test_license
-          qnx-user: test-user
-          qnx-password: test-password
-          qnx-credential-helper: ""
           qnx-license-server: "6287@fake-license-host"
 
       - name: Verify license server env vars are exported
@@ -224,9 +221,6 @@ jobs:
         with:
           qnx-license: ${{ env.FAKE_LICENSE_B64 }}
           qnx-license-dir: ~/qnx_test_license
-          qnx-user: test-user
-          qnx-password: test-password
-          qnx-credential-helper: ""
           qnx-license-server: "6287@fake-license-host"
 
   # ---- Scenario 4: empty license dir is rejected with an error ----
@@ -244,9 +238,6 @@ jobs:
         with:
           qnx-license: ${{ env.FAKE_LICENSE_B64 }}
           qnx-license-dir: "   "
-          qnx-user: test-user
-          qnx-password: test-password
-          qnx-credential-helper: ""
 
       - name: Verify action failed for empty license dir
         shell: bash
@@ -275,9 +266,6 @@ jobs:
         with:
           qnx-license: ${{ env.FAKE_LICENSE_B64 }}
           qnx-license-dir: /qnx
-          qnx-user: test-user
-          qnx-password: test-password
-          qnx-credential-helper: ""
 
       - name: Verify action failed for too-shallow license dir
         shell: bash
@@ -321,7 +309,7 @@ jobs:
           qnx-license-dir: ~/qnx_test_license
           qnx-user: test-user
           qnx-password: test-password
-          # Do not set qnx-credential-helper in order to test that default value ".github/tools/qnx_credential_helper.py" is properly used
+          qnx-credential-helper: .github/tools/qnx_credential_helper.py
 
       - name: Verify QNX_CREDENTIAL_HELPER env var is set
         shell: bash
@@ -377,7 +365,7 @@ jobs:
 
   # ---- Scenario 8: license dir as absolute path (non-tilde), exercises non-~ branch in prepareLicenseFile ----
   absolute-license-dir:
-    name: Setup – non-tilde absolute license dir (/tmp)
+    name: License-only setup – absolute license dir (/tmp)
     runs-on: ubuntu-24.04
     steps:
       - name: Check out repository
@@ -388,6 +376,7 @@ jobs:
         with:
           files-absent: /tmp/qnx_test_license
           file-not-contains: ~/.netrc|machine qnx.com
+          env-vars-unset: QNX_CREDENTIAL_HELPER
 
       - name: Run setup-qnx-sdp action with absolute path
         id: setup
@@ -395,9 +384,6 @@ jobs:
         with:
           qnx-license: ${{ env.FAKE_LICENSE_B64 }}
           qnx-license-dir: /tmp/qnx_test_license
-          qnx-user: test-user
-          qnx-password: test-password
-          qnx-credential-helper: ""
 
       - name: Verify license file was created at absolute path
         shell: bash
@@ -417,3 +403,40 @@ jobs:
             exit 1
           fi
           echo "License file permissions verified: ${LICENSE_PERMS}"
+
+      - name: Verify that portal access was not configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -z "${QNX_CREDENTIAL_HELPER:-}"
+          test ! -f "${HOME}/.netrc" || ! grep -q "machine qnx.com" "${HOME}/.netrc"
+
+  reject-partial-credentials:
+    name: Reject incomplete QNX portal credentials (${{ matrix.provided }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        provided: [username, password]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 #v7.0.1
+
+      - name: Run setup-qnx-sdp with incomplete credentials
+        id: setup
+        continue-on-error: true
+        uses: ./setup-qnx-sdp
+        with:
+          qnx-license: ${{ env.FAKE_LICENSE_B64 }}
+          qnx-license-dir: ~/qnx_test_license
+          qnx-user: ${{ matrix.provided == 'username' && 'test-user' || '' }}
+          qnx-password: ${{ matrix.provided == 'password' && 'test-password' || '' }}
+
+      - name: Verify action failed before configuring licensing or portal access
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.setup.outcome }}
+        run: |
+          set -euo pipefail
+          test "${OUTCOME}" = failure
+          test ! -e "${HOME}/qnx_test_license"
+          test ! -f "${HOME}/.netrc" || ! grep -q "machine qnx.com" "${HOME}/.netrc"

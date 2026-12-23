@@ -31648,6 +31648,8 @@ function exportVar(name, value) {
     throw new Error(`Attempted to export undeclared variable '${name}'. Add it to EXPORTED_ENV_VARS in common.js first.`);
   }
   core.exportVariable(name, value);
+  // The post-action clears only variables exported by this invocation.
+  core.saveState(`exported_${name}`, 'true');
   if (value === '') {
     core.info(`Set env var ${name} to an empty value`);
   } else {
@@ -31670,7 +31672,6 @@ function exportVar(name, value) {
 //
 // SPDX-License-Identifier: Apache-2.0
 // *******************************************************************************
-
 
 
 
@@ -31706,9 +31707,8 @@ async function cleanupNetrc() {
 async function cleanupQnxLicense() {
   startGroup('Cleanup QNX license');
   try {
-    const licenseDir = getInput('qnx-license-dir', { required: true }).trim();
-    // Replace leading ~ with $HOME to match how the main action resolves the path
-    const licenseDirAbsPath = licenseDir.replace(/^~/, __WEBPACK_EXTERNAL_MODULE_os_homedir__());
+    const licenseDirAbsPath = getState('licenseDir');
+    if (!licenseDirAbsPath) return;
 
     info(`Removing QNX license directory: ${licenseDirAbsPath}`);
 
@@ -31743,6 +31743,8 @@ async function cleanupEnvVars() {
   try {
     const vars = EXPORTED_ENV_VARS;
     for (const name of vars) {
+      if (getState(`exported_${name}`) !== 'true') continue;
+
       // Remove from the current process so this post-action no longer sees them
       delete process.env[name];
       // Write an empty value to GITHUB_ENV so subsequent post-actions of other
@@ -31759,7 +31761,10 @@ async function cleanupEnvVars() {
 async function run() {
   await cleanupEnvVars();
   await cleanupQnxLicense();
-  await cleanupNetrc();
+  // License-only callers may have configured their own .netrc entries.
+  if (getState('netrcConfigured') === 'true') {
+    await cleanupNetrc();
+  }
 }
 
 run();

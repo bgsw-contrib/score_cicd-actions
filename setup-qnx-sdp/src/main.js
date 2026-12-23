@@ -84,6 +84,9 @@ async function prepareLicenseFile(qnxLicense, licenseDir) {
       }
     }
 
+    // Record the directory only after validation and creation for post-action cleanup.
+    core.saveState('licenseDir', licenseDirAbsPath);
+
     // Determine whether sudo is required for writing the license file
     if (fs.existsSync(licenseFile)) {
       core.info(`License file already exists and will be overwritten: ${licenseFile}`);
@@ -185,6 +188,7 @@ async function configureNetrc(username, password) {
     // Append a machine entry; create the file if it does not exist
     const entry = buildNetrcEntry(username, password);
     fs.appendFileSync(NETRC_PATH, entry);
+    core.saveState('netrcConfigured', 'true');
     // Restrict .netrc permissions – readable and writable only by the owner
     fs.chmodSync(NETRC_PATH, 0o600);
     core.info('Configured qnx.com credentials in .netrc');
@@ -198,8 +202,8 @@ async function run() {
   try {
     // Read all inputs first so we can mask the sensitive ones immediately
     const qnxLicense = core.getInput('qnx-license', { required: true });
-    const qnxUser = core.getInput('qnx-user', { required: true });
-    const qnxPassword = core.getInput('qnx-password', { required: true });
+    const qnxUser = core.getInput('qnx-user');
+    const qnxPassword = core.getInput('qnx-password');
     const credHelper = core.getInput('qnx-credential-helper');
     const licenseDir = core.getInput('qnx-license-dir', { required: true });
     const licenseServer = core.getInput('qnx-license-server');
@@ -208,9 +212,14 @@ async function run() {
     core.startGroup('Configure secrets to be masked in logs');
     core.info('Masking secrets in logs: QNX_LICENSE, QNX_USER, QNX_PASSWORD');
     core.setSecret(qnxLicense);
-    core.setSecret(qnxUser);
-    core.setSecret(qnxPassword);
+    if (qnxUser) core.setSecret(qnxUser);
+    if (qnxPassword) core.setSecret(qnxPassword);
     core.endGroup();
+
+    // A portal login needs both fields. Validate before changing runner files.
+    if (Boolean(qnxUser) !== Boolean(qnxPassword)) {
+      throw new Error('qnx-user and qnx-password must be provided together.');
+    }
 
     if (credHelper.trim() !== '') {
       await prepareCredentialHelper(credHelper);
@@ -222,7 +231,9 @@ async function run() {
       await configureLicenseServer(licenseServer);
     }
 
-    await configureNetrc(qnxUser, qnxPassword);
+    if (qnxUser && qnxPassword) {
+      await configureNetrc(qnxUser, qnxPassword);
+    }
   } catch (error) {
     core.setFailed(error);
   }
